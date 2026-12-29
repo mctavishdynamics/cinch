@@ -1,5 +1,5 @@
 [package]
-name = "ezpz-compare"
+name = "cinch-compare"
 version = "0.0.0"
 edition = "2024"
 publish = false

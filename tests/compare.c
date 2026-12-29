@@ -3,7 +3,7 @@
  *
  *   compare FILE [ALLOWED]    fails if more than ALLOWED problems differ
  *   compare --time FILE       only measures */
-#include "ezpz.h"
+#include "cinch.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -54,7 +54,7 @@ int main(int argc, char **argv)
 
     size_t line_room = 1 << 24, room = 0, count = 0;
     char *line = malloc(line_room), name[128] = "";
-    ezpz_constraint *c = NULL;
+    cinch_constraint *c = NULL;
     numbers values = {0}, solution = {0}, unsatisfied = {0}, is_free = {0};
     int converged = 0;
     unsigned iterations = 0, priority = 0;
@@ -86,35 +86,35 @@ int main(int argc, char **argv)
             refused = true;
         } else if (!strcmp(line, "solve") && timing) {
             double best[2] = {INFINITY, INFINITY};
-            ezpz_result r = {0};
+            cinch_result r = {0};
             for (int k = 0; k < 10; k++) {
                 double *x = malloc((values.count + 1) * sizeof *x);
                 if (!x) return 2;
                 memcpy(x, values.item, values.count * sizeof *x);
-                ezpz_config config = ezpz_default_config();
+                cinch_config config = cinch_default_config();
                 config.analyze = k & 1;
-                ezpz_result_free(&r);
+                cinch_result_free(&r);
                 double begin = now();
-                ezpz_solve(c, count, x, values.count, &config, &r);
+                cinch_solve(c, count, x, values.count, &config, &r);
                 best[k & 1] = fmin(best[k & 1], now() - begin);
                 free(x);
             }
             printf("%s: %zu variables, %zu constraints, %u iterations, %s, %.3f ms, with analysis %.3f ms\n",
                    name, values.count, count, r.iterations, r.satisfied ? "met" : "not met",
                    best[0] * 1e3, best[1] * 1e3);
-            ezpz_result_free(&r);
+            cinch_result_free(&r);
         } else if (!strcmp(line, "solve")) {
         } else if (!strcmp(line, "done")) {
             total++;
             double *x = malloc((values.count + 1) * sizeof *x);
             if (!x) return 2;
             memcpy(x, values.item, values.count * sizeof *x);
-            ezpz_result r;
-            ezpz_status s = ezpz_solve(c, count, x, values.count, NULL, &r);
+            cinch_result r;
+            cinch_status s = cinch_solve(c, count, x, values.count, NULL, &r);
             const char *why = NULL;
             double worst = 0, worst_fixed = 0;
-            if (s != EZPZ_OK || refused) {
-                if ((s != EZPZ_OK) != refused) why = "refused by one";
+            if (s != CINCH_OK || refused) {
+                if ((s != CINCH_OK) != refused) why = "refused by one";
             } else {
                 for (size_t i = 0, k = 0; i < values.count; i++) {
                     double by = fabs(x[i] - solution.item[i]);
@@ -144,9 +144,9 @@ int main(int argc, char **argv)
             if (why) {
                 differ++;
                 printf("%s: %s (by %.2g; %u and %u iterations, converged %d and %d)\n", name, why, worst,
-                       iterations, s == EZPZ_OK ? r.iterations : 0, converged, s == EZPZ_OK && r.converged);
+                       iterations, s == CINCH_OK ? r.iterations : 0, converged, s == CINCH_OK && r.converged);
             }
-            ezpz_result_free(&r);
+            cinch_result_free(&r);
             free(x);
         } else {
             if (count == room) {
@@ -154,21 +154,21 @@ int main(int argc, char **argv)
                 c = realloc(c, room * sizeof *c);
                 if (!c) return 2;
             }
-            ezpz_constraint *n = &c[count++];
-            *n = (ezpz_constraint){.kind = EZPZ_KIND_COUNT};
-            for (int k = 0; k < EZPZ_KIND_COUNT; k++)
-                if (!strcmp(line, ezpz_kind_name((ezpz_kind)k))) n->kind = (ezpz_kind)k;
+            cinch_constraint *n = &c[count++];
+            *n = (cinch_constraint){.kind = CINCH_KIND_COUNT};
+            for (int k = 0; k < CINCH_KIND_COUNT; k++)
+                if (!strcmp(line, cinch_kind_name((cinch_kind)k))) n->kind = (cinch_kind)k;
             char side[16];
             int used;
-            if (n->kind == EZPZ_KIND_COUNT ||
+            if (n->kind == CINCH_KIND_COUNT ||
                 sscanf(rest, "%u %lf %15s %lf%n", &n->priority, &n->weight, side, &n->value, &used) != 4)
                 return fprintf(stderr, "%s: cannot read '%s'\n", name, line), 2;
             static const char *const sides[] = {"auto", "left", "right", "exterior", "interior"};
             for (int k = 0; k < 5; k++)
-                if (!strcmp(side, sides[k])) n->side = (ezpz_side)k;
+                if (!strcmp(side, sides[k])) n->side = (cinch_side)k;
             rest += used;
-            for (unsigned k = 0; k < ezpz_var_count(n->kind); k++)
-                n->vars[k] = (ezpz_id)strtoul(rest, &rest, 10);
+            for (unsigned k = 0; k < cinch_var_count(n->kind); k++)
+                n->vars[k] = (cinch_id)strtoul(rest, &rest, 10);
         }
     }
     if (!timing) {

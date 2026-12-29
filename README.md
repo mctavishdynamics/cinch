@@ -1,4 +1,4 @@
-# ezpz-c
+# Cinch
 
 A 2D geometric constraint solver in C17: one `.c` file, one `.h` file, no
 dependencies beyond the standard library.
@@ -10,29 +10,29 @@ endorsed by KittyCAD.
 
 ## Use
 
-Copy `ezpz.c` and `ezpz.h` into your project, or build it with CMake. Link with
+Copy `cinch.c` and `cinch.h` into your project, or build it with CMake. Link with
 `-lm` where that is needed.
 
 A sketch is an array of numbers and a list of constraints that refer to them by
 index:
 
 ```c
-#include "ezpz.h"
+#include "cinch.h"
 
 double v[] = {0.3, -0.2, 38, 1};            /* a rough drawing: a.x a.y b.x b.y */
-ezpz_point a = {0, 1}, b = {2, 3};
-ezpz_constraint sketch[] = {
-    ezpz_fixed(a.x, 0),
-    ezpz_fixed(a.y, 0),
-    ezpz_horizontal((ezpz_line){a, b}),
-    ezpz_distance(a, b, 40),
+cinch_point a = {0, 1}, b = {2, 3};
+cinch_constraint sketch[] = {
+    cinch_fixed(a.x, 0),
+    cinch_fixed(a.y, 0),
+    cinch_horizontal((cinch_line){a, b}),
+    cinch_distance(a, b, 40),
 };
 
-ezpz_result r;
-if (ezpz_solve(sketch, 4, v, 4, NULL, &r) == EZPZ_OK && r.satisfied) {
+cinch_result r;
+if (cinch_solve(sketch, 4, v, 4, NULL, &r) == CINCH_OK && r.satisfied) {
     /* v is now 0 0 40 0 */
 }
-ezpz_result_free(&r);
+cinch_result_free(&r);
 ```
 
 The result also says:
@@ -44,7 +44,7 @@ The result also says:
 Look at `satisfied`, not only at `converged`: a contradictory sketch settles on a
 compromise, and that counts as converging.
 
-`example.c` is a complete program. `ezpz.h` documents every constraint: there are 26
+`example.c` is a complete program. `cinch.h` documents every constraint: there are 26
 kinds, for points, lines, circles and arcs. Constraints can have priorities, so that
 less important ones give way, and weights.
 
@@ -95,7 +95,7 @@ freedom left.
 Added:
 
 - Reports of redundant and conflicting constraints, and the degrees of freedom.
-- `ezpz_line_tangent_to_arc`, and `ezpz_line_arc_joint` and `ezpz_arc_arc_joint` for
+- `cinch_line_tangent_to_arc`, and `cinch_line_arc_joint` and `cinch_arc_arc_joint` for
   smooth joints.
 - If a priority level is left out, the result says what was unmet when it was tried.
 
@@ -103,7 +103,7 @@ Changed:
 
 - Symmetry works about a line shorter than 0.1. The original treats that as a line of
   length 0, although it uses 0.0001 everywhere else.
-- `ezpz_circle_matches_arc` gives the circle the radius of the arc. The original's
+- `cinch_circle_matches_arc` gives the circle the radius of the arc. The original's
   `circle_arc_coincident` never refers to the circle's radius.
 - Each warning is given once, with the caller's number for the constraint. The original
   repeats it at each step, and numbers it within the priority level being solved.

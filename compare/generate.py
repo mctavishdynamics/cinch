@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes constraint problems for comparing ezpz-c with the original ezpz.
+"""Writes constraint problems for comparing cinch with the original ezpz.
 
     generate.py random COUNT SEED     random sketches
     generate.py chain SEGMENTS        one connected outline, to measure speed
@@ -12,7 +12,7 @@ The format, one item per line:
     KIND PRIORITY WEIGHT SIDE VALUE VARIABLE...      once per constraint
     solve
 
-Kinds, and the order of their variables, are those of ezpz_kind in ezpz.h.
+Kinds, and the order of their variables, are those of cinch_kind in cinch.h.
 """
 import math
 import pathlib

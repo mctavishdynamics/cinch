@@ -1,6 +1,6 @@
-/* ezpz-c: a 2D geometric constraint solver in C17. See ezpz.h.
+/* cinch: a 2D geometric constraint solver in C17. See cinch.h.
  * A port of KittyCAD's ezpz 0.2.29. MIT licence, see LICENSE. */
-#include "ezpz.h"
+#include "cinch.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -63,185 +63,185 @@ static double positive_mod(double x, double m)
 /* ==== Kinds of constraint ================================================= */
 
 static const struct { const char *name; unsigned char vars, equations; } KINDS[] = {
-    [EZPZ_LINE_TANGENT_TO_CIRCLE] = {"line_tangent_to_circle", 7, 1},
-    [EZPZ_CIRCLE_TANGENT_TO_CIRCLE] = {"circle_tangent_to_circle", 6, 1},
-    [EZPZ_DISTANCE] = {"distance", 4, 1},
-    [EZPZ_DISTANCE_VAR] = {"distance_var", 5, 1},
-    [EZPZ_VERTICAL_DISTANCE] = {"vertical_distance", 2, 1},
-    [EZPZ_HORIZONTAL_DISTANCE] = {"horizontal_distance", 2, 1},
-    [EZPZ_VERTICAL] = {"vertical", 2, 1},
-    [EZPZ_HORIZONTAL] = {"horizontal", 2, 1},
-    [EZPZ_LINES_AT_ANGLE] = {"lines_at_angle", 8, 1},
-    [EZPZ_FIXED] = {"fixed", 1, 1},
-    [EZPZ_SCALAR_EQUAL] = {"scalar_equal", 2, 1},
-    [EZPZ_POINTS_COINCIDENT] = {"points_coincident", 4, 2},
-    [EZPZ_CIRCLE_RADIUS] = {"circle_radius", 1, 1},
-    [EZPZ_LINES_EQUAL_LENGTH] = {"lines_equal_length", 8, 1},
-    [EZPZ_ARC_RADIUS] = {"arc_radius", 6, 2},
-    [EZPZ_ARC] = {"arc", 6, 1},
-    [EZPZ_MIDPOINT] = {"midpoint", 6, 2},
-    [EZPZ_POINT_LINE_DISTANCE] = {"point_line_distance", 6, 1},
-    [EZPZ_VERTICAL_POINT_LINE_DISTANCE] = {"vertical_point_line_distance", 6, 1},
-    [EZPZ_HORIZONTAL_POINT_LINE_DISTANCE] = {"horizontal_point_line_distance", 6, 1},
-    [EZPZ_SYMMETRIC] = {"symmetric", 8, 2},
-    [EZPZ_POINT_ARC_COINCIDENT] = {"point_arc_coincident", 8, 2},
-    [EZPZ_ARC_LENGTH] = {"arc_length", 6, 2},
-    [EZPZ_ARC_ANGLE] = {"arc_angle", 6, 1},
-    [EZPZ_POINTS_AT_ANGLE] = {"points_at_angle", 6, 1},
-    [EZPZ_LINE_TANGENT_TO_ARC] = {"line_tangent_to_arc", 8, 1},
+    [CINCH_LINE_TANGENT_TO_CIRCLE] = {"line_tangent_to_circle", 7, 1},
+    [CINCH_CIRCLE_TANGENT_TO_CIRCLE] = {"circle_tangent_to_circle", 6, 1},
+    [CINCH_DISTANCE] = {"distance", 4, 1},
+    [CINCH_DISTANCE_VAR] = {"distance_var", 5, 1},
+    [CINCH_VERTICAL_DISTANCE] = {"vertical_distance", 2, 1},
+    [CINCH_HORIZONTAL_DISTANCE] = {"horizontal_distance", 2, 1},
+    [CINCH_VERTICAL] = {"vertical", 2, 1},
+    [CINCH_HORIZONTAL] = {"horizontal", 2, 1},
+    [CINCH_LINES_AT_ANGLE] = {"lines_at_angle", 8, 1},
+    [CINCH_FIXED] = {"fixed", 1, 1},
+    [CINCH_SCALAR_EQUAL] = {"scalar_equal", 2, 1},
+    [CINCH_POINTS_COINCIDENT] = {"points_coincident", 4, 2},
+    [CINCH_CIRCLE_RADIUS] = {"circle_radius", 1, 1},
+    [CINCH_LINES_EQUAL_LENGTH] = {"lines_equal_length", 8, 1},
+    [CINCH_ARC_RADIUS] = {"arc_radius", 6, 2},
+    [CINCH_ARC] = {"arc", 6, 1},
+    [CINCH_MIDPOINT] = {"midpoint", 6, 2},
+    [CINCH_POINT_LINE_DISTANCE] = {"point_line_distance", 6, 1},
+    [CINCH_VERTICAL_POINT_LINE_DISTANCE] = {"vertical_point_line_distance", 6, 1},
+    [CINCH_HORIZONTAL_POINT_LINE_DISTANCE] = {"horizontal_point_line_distance", 6, 1},
+    [CINCH_SYMMETRIC] = {"symmetric", 8, 2},
+    [CINCH_POINT_ARC_COINCIDENT] = {"point_arc_coincident", 8, 2},
+    [CINCH_ARC_LENGTH] = {"arc_length", 6, 2},
+    [CINCH_ARC_ANGLE] = {"arc_angle", 6, 1},
+    [CINCH_POINTS_AT_ANGLE] = {"points_at_angle", 6, 1},
+    [CINCH_LINE_TANGENT_TO_ARC] = {"line_tangent_to_arc", 8, 1},
 };
 
-static bool known(ezpz_kind k) { return (unsigned)k < EZPZ_KIND_COUNT; }
-unsigned ezpz_var_count(ezpz_kind k) { return known(k) ? KINDS[k].vars : 0; }
-unsigned ezpz_equation_count(ezpz_kind k) { return known(k) ? KINDS[k].equations : 0; }
-const char *ezpz_kind_name(ezpz_kind k) { return known(k) ? KINDS[k].name : "unknown"; }
+static bool known(cinch_kind k) { return (unsigned)k < CINCH_KIND_COUNT; }
+unsigned cinch_var_count(cinch_kind k) { return known(k) ? KINDS[k].vars : 0; }
+unsigned cinch_equation_count(cinch_kind k) { return known(k) ? KINDS[k].equations : 0; }
+const char *cinch_kind_name(cinch_kind k) { return known(k) ? KINDS[k].name : "unknown"; }
 
 /* Which of a constraint's variables appear in an equation, as bits. Kinds that
  * treat x and y separately would otherwise tie them together for no reason. */
-static unsigned used_vars(ezpz_kind k, unsigned equation)
+static unsigned used_vars(cinch_kind k, unsigned equation)
 {
     switch (k) {
-    case EZPZ_POINTS_COINCIDENT: return equation ? 0x0a : 0x05;
-    case EZPZ_MIDPOINT: return equation ? 0x2a : 0x15;
-    case EZPZ_ARC_RADIUS: return equation ? 0x33 : 0x0f;
+    case CINCH_POINTS_COINCIDENT: return equation ? 0x0a : 0x05;
+    case CINCH_MIDPOINT: return equation ? 0x2a : 0x15;
+    case CINCH_ARC_RADIUS: return equation ? 0x33 : 0x0f;
     default: return (1u << KINDS[k].vars) - 1;
     }
 }
 
 /* ---- Making them ---- */
 
-static ezpz_constraint make(ezpz_kind kind, double value, unsigned count, const ezpz_id *vars)
+static cinch_constraint make(cinch_kind kind, double value, unsigned count, const cinch_id *vars)
 {
-    ezpz_constraint c = {.kind = kind, .value = value, .weight = 1};
+    cinch_constraint c = {.kind = kind, .value = value, .weight = 1};
     memcpy(c.vars, vars, count * sizeof *vars);
     return c;
 }
-#define COUNT(...) (sizeof((ezpz_id[]){__VA_ARGS__}) / sizeof(ezpz_id))
-#define MAKE(kind, value, ...) make(kind, value, COUNT(__VA_ARGS__), (ezpz_id[]){__VA_ARGS__})
+#define COUNT(...) (sizeof((cinch_id[]){__VA_ARGS__}) / sizeof(cinch_id))
+#define MAKE(kind, value, ...) make(kind, value, COUNT(__VA_ARGS__), (cinch_id[]){__VA_ARGS__})
 #define P(p) (p).x, (p).y
 #define L(l) P((l).p0), P((l).p1)
 #define A(a) P((a).center), P((a).start), P((a).end)
 
-ezpz_constraint ezpz_fixed(ezpz_id v, double value) { return MAKE(EZPZ_FIXED, value, v); }
-ezpz_constraint ezpz_equal(ezpz_id a, ezpz_id b) { return MAKE(EZPZ_SCALAR_EQUAL, 0, a, b); }
-ezpz_constraint ezpz_coincident(ezpz_point a, ezpz_point b)
+cinch_constraint cinch_fixed(cinch_id v, double value) { return MAKE(CINCH_FIXED, value, v); }
+cinch_constraint cinch_equal(cinch_id a, cinch_id b) { return MAKE(CINCH_SCALAR_EQUAL, 0, a, b); }
+cinch_constraint cinch_coincident(cinch_point a, cinch_point b)
 {
-    return MAKE(EZPZ_POINTS_COINCIDENT, 0, P(a), P(b));
+    return MAKE(CINCH_POINTS_COINCIDENT, 0, P(a), P(b));
 }
-ezpz_constraint ezpz_horizontal(ezpz_line l) { return MAKE(EZPZ_HORIZONTAL, 0, l.p0.y, l.p1.y); }
-ezpz_constraint ezpz_vertical(ezpz_line l) { return MAKE(EZPZ_VERTICAL, 0, l.p0.x, l.p1.x); }
-ezpz_constraint ezpz_distance(ezpz_point a, ezpz_point b, double d)
+cinch_constraint cinch_horizontal(cinch_line l) { return MAKE(CINCH_HORIZONTAL, 0, l.p0.y, l.p1.y); }
+cinch_constraint cinch_vertical(cinch_line l) { return MAKE(CINCH_VERTICAL, 0, l.p0.x, l.p1.x); }
+cinch_constraint cinch_distance(cinch_point a, cinch_point b, double d)
 {
-    return MAKE(EZPZ_DISTANCE, d, P(a), P(b));
+    return MAKE(CINCH_DISTANCE, d, P(a), P(b));
 }
-ezpz_constraint ezpz_distance_var(ezpz_point a, ezpz_point b, ezpz_id d)
+cinch_constraint cinch_distance_var(cinch_point a, cinch_point b, cinch_id d)
 {
-    return MAKE(EZPZ_DISTANCE_VAR, 0, P(a), P(b), d);
+    return MAKE(CINCH_DISTANCE_VAR, 0, P(a), P(b), d);
 }
-ezpz_constraint ezpz_horizontal_distance(ezpz_point a, ezpz_point b, double d)
+cinch_constraint cinch_horizontal_distance(cinch_point a, cinch_point b, double d)
 {
-    return MAKE(EZPZ_HORIZONTAL_DISTANCE, d, a.x, b.x);
+    return MAKE(CINCH_HORIZONTAL_DISTANCE, d, a.x, b.x);
 }
-ezpz_constraint ezpz_vertical_distance(ezpz_point a, ezpz_point b, double d)
+cinch_constraint cinch_vertical_distance(cinch_point a, cinch_point b, double d)
 {
-    return MAKE(EZPZ_VERTICAL_DISTANCE, d, a.y, b.y);
+    return MAKE(CINCH_VERTICAL_DISTANCE, d, a.y, b.y);
 }
-ezpz_constraint ezpz_equal_length(ezpz_line a, ezpz_line b)
+cinch_constraint cinch_equal_length(cinch_line a, cinch_line b)
 {
-    return MAKE(EZPZ_LINES_EQUAL_LENGTH, 0, L(a), L(b));
+    return MAKE(CINCH_LINES_EQUAL_LENGTH, 0, L(a), L(b));
 }
-ezpz_constraint ezpz_lines_at_angle(ezpz_line a, ezpz_line b, double radians)
+cinch_constraint cinch_lines_at_angle(cinch_line a, cinch_line b, double radians)
 {
-    return MAKE(EZPZ_LINES_AT_ANGLE, radians, L(a), L(b));
+    return MAKE(CINCH_LINES_AT_ANGLE, radians, L(a), L(b));
 }
-ezpz_constraint ezpz_parallel(ezpz_line a, ezpz_line b)
+cinch_constraint cinch_parallel(cinch_line a, cinch_line b)
 {
-    return ezpz_lines_at_angle(a, b, 0);
+    return cinch_lines_at_angle(a, b, 0);
 }
-ezpz_constraint ezpz_perpendicular(ezpz_line a, ezpz_line b)
+cinch_constraint cinch_perpendicular(cinch_line a, cinch_line b)
 {
-    return ezpz_lines_at_angle(a, b, EZPZ_PI / 2);
+    return cinch_lines_at_angle(a, b, CINCH_PI / 2);
 }
-ezpz_constraint ezpz_points_at_angle(ezpz_point corner, ezpz_point a, ezpz_point b, double radians)
+cinch_constraint cinch_points_at_angle(cinch_point corner, cinch_point a, cinch_point b, double radians)
 {
-    return MAKE(EZPZ_POINTS_AT_ANGLE, radians, P(corner), P(a), P(b));
+    return MAKE(CINCH_POINTS_AT_ANGLE, radians, P(corner), P(a), P(b));
 }
-ezpz_constraint ezpz_midpoint(ezpz_line l, ezpz_point mid)
+cinch_constraint cinch_midpoint(cinch_line l, cinch_point mid)
 {
-    return MAKE(EZPZ_MIDPOINT, 0, L(l), P(mid));
+    return MAKE(CINCH_MIDPOINT, 0, L(l), P(mid));
 }
-ezpz_constraint ezpz_point_line_distance(ezpz_point p, ezpz_line l, double d)
+cinch_constraint cinch_point_line_distance(cinch_point p, cinch_line l, double d)
 {
-    return MAKE(EZPZ_POINT_LINE_DISTANCE, d, P(p), L(l));
+    return MAKE(CINCH_POINT_LINE_DISTANCE, d, P(p), L(l));
 }
-ezpz_constraint ezpz_vertical_point_line_distance(ezpz_point p, ezpz_line l, double d)
+cinch_constraint cinch_vertical_point_line_distance(cinch_point p, cinch_line l, double d)
 {
-    return MAKE(EZPZ_VERTICAL_POINT_LINE_DISTANCE, d, P(p), L(l));
+    return MAKE(CINCH_VERTICAL_POINT_LINE_DISTANCE, d, P(p), L(l));
 }
-ezpz_constraint ezpz_horizontal_point_line_distance(ezpz_point p, ezpz_line l, double d)
+cinch_constraint cinch_horizontal_point_line_distance(cinch_point p, cinch_line l, double d)
 {
-    return MAKE(EZPZ_HORIZONTAL_POINT_LINE_DISTANCE, d, P(p), L(l));
+    return MAKE(CINCH_HORIZONTAL_POINT_LINE_DISTANCE, d, P(p), L(l));
 }
-ezpz_constraint ezpz_symmetric(ezpz_line mirror, ezpz_point a, ezpz_point b)
+cinch_constraint cinch_symmetric(cinch_line mirror, cinch_point a, cinch_point b)
 {
-    return MAKE(EZPZ_SYMMETRIC, 0, L(mirror), P(a), P(b));
+    return MAKE(CINCH_SYMMETRIC, 0, L(mirror), P(a), P(b));
 }
-ezpz_constraint ezpz_circle_radius(ezpz_circle c, double r)
+cinch_constraint cinch_circle_radius(cinch_circle c, double r)
 {
-    return MAKE(EZPZ_CIRCLE_RADIUS, r, c.radius);
+    return MAKE(CINCH_CIRCLE_RADIUS, r, c.radius);
 }
-ezpz_constraint ezpz_line_tangent_to_circle(ezpz_line l, ezpz_circle c, ezpz_side side)
+cinch_constraint cinch_line_tangent_to_circle(cinch_line l, cinch_circle c, cinch_side side)
 {
-    ezpz_constraint r = MAKE(EZPZ_LINE_TANGENT_TO_CIRCLE, 0, L(l), P(c.center), c.radius);
+    cinch_constraint r = MAKE(CINCH_LINE_TANGENT_TO_CIRCLE, 0, L(l), P(c.center), c.radius);
     r.side = side;
     return r;
 }
-ezpz_constraint ezpz_circle_tangent_to_circle(ezpz_circle a, ezpz_circle b, ezpz_side side)
+cinch_constraint cinch_circle_tangent_to_circle(cinch_circle a, cinch_circle b, cinch_side side)
 {
-    ezpz_constraint r = MAKE(EZPZ_CIRCLE_TANGENT_TO_CIRCLE, 0, P(a.center), a.radius,
-                             P(b.center), b.radius);
+    cinch_constraint r = MAKE(CINCH_CIRCLE_TANGENT_TO_CIRCLE, 0, P(a.center), a.radius,
+                              P(b.center), b.radius);
     r.side = side;
     return r;
 }
-ezpz_constraint ezpz_is_arc(ezpz_arc a) { return MAKE(EZPZ_ARC, 0, A(a)); }
-ezpz_constraint ezpz_arc_radius(ezpz_arc a, double r) { return MAKE(EZPZ_ARC_RADIUS, r, A(a)); }
-ezpz_constraint ezpz_arc_length(ezpz_arc a, double d) { return MAKE(EZPZ_ARC_LENGTH, d, A(a)); }
-ezpz_constraint ezpz_arc_angle(ezpz_arc a, double radians)
+cinch_constraint cinch_is_arc(cinch_arc a) { return MAKE(CINCH_ARC, 0, A(a)); }
+cinch_constraint cinch_arc_radius(cinch_arc a, double r) { return MAKE(CINCH_ARC_RADIUS, r, A(a)); }
+cinch_constraint cinch_arc_length(cinch_arc a, double d) { return MAKE(CINCH_ARC_LENGTH, d, A(a)); }
+cinch_constraint cinch_arc_angle(cinch_arc a, double radians)
 {
-    return MAKE(EZPZ_ARC_ANGLE, radians, A(a));
+    return MAKE(CINCH_ARC_ANGLE, radians, A(a));
 }
-ezpz_constraint ezpz_point_on_arc(ezpz_point p, ezpz_arc a)
+cinch_constraint cinch_point_on_arc(cinch_point p, cinch_arc a)
 {
-    return MAKE(EZPZ_POINT_ARC_COINCIDENT, 0, A(a), P(p));
+    return MAKE(CINCH_POINT_ARC_COINCIDENT, 0, A(a), P(p));
 }
-ezpz_constraint ezpz_line_tangent_to_arc(ezpz_line l, ezpz_arc a, ezpz_side side)
+cinch_constraint cinch_line_tangent_to_arc(cinch_line l, cinch_arc a, cinch_side side)
 {
-    ezpz_constraint r = MAKE(EZPZ_LINE_TANGENT_TO_ARC, 0, L(l), P(a.center), P(a.start));
+    cinch_constraint r = MAKE(CINCH_LINE_TANGENT_TO_ARC, 0, L(l), P(a.center), P(a.start));
     r.side = side;
     return r;
 }
-ezpz_constraint ezpz_line_arc_joint(ezpz_line l, ezpz_point center, ezpz_point joint)
+cinch_constraint cinch_line_arc_joint(cinch_line l, cinch_point center, cinch_point joint)
 {
-    return ezpz_perpendicular(l, (ezpz_line){center, joint});
+    return cinch_perpendicular(l, (cinch_line){center, joint});
 }
-ezpz_constraint ezpz_arc_arc_joint(ezpz_point center_a, ezpz_point center_b, ezpz_point joint)
+cinch_constraint cinch_arc_arc_joint(cinch_point center_a, cinch_point center_b, cinch_point joint)
 {
-    return ezpz_parallel((ezpz_line){center_a, joint}, (ezpz_line){center_b, joint});
+    return cinch_parallel((cinch_line){center_a, joint}, (cinch_line){center_b, joint});
 }
-void ezpz_point_bisects_arc(ezpz_arc a, ezpz_point p, ezpz_constraint out[2])
+void cinch_point_bisects_arc(cinch_arc a, cinch_point p, cinch_constraint out[2])
 {
-    out[0] = ezpz_point_on_arc(p, a);
-    out[1] = ezpz_symmetric((ezpz_line){a.center, p}, a.start, a.end);
+    out[0] = cinch_point_on_arc(p, a);
+    out[1] = cinch_symmetric((cinch_line){a.center, p}, a.start, a.end);
 }
-void ezpz_parallel_at_distance(ezpz_line a, ezpz_line b, double d, ezpz_constraint out[2])
+void cinch_parallel_at_distance(cinch_line a, cinch_line b, double d, cinch_constraint out[2])
 {
-    out[0] = ezpz_parallel(a, b);
-    out[1] = ezpz_point_line_distance(a.p0, b, d);
+    out[0] = cinch_parallel(a, b);
+    out[1] = cinch_point_line_distance(a.p0, b, d);
 }
-void ezpz_circle_matches_arc(ezpz_circle c, ezpz_arc a, ezpz_constraint out[2])
+void cinch_circle_matches_arc(cinch_circle c, cinch_arc a, cinch_constraint out[2])
 {
-    out[0] = ezpz_coincident(c.center, a.center);
-    out[1] = ezpz_distance_var(a.center, a.start, c.radius);
+    out[0] = cinch_coincident(c.center, a.center);
+    out[1] = cinch_distance_var(a.center, a.start, c.radius);
 }
 #undef P
 #undef L
@@ -254,9 +254,9 @@ void ezpz_circle_matches_arc(ezpz_circle c, ezpz_arc a, ezpz_constraint out[2])
 static bool angle_between(vec u, vec v, double angle, dual *out)
 {
     dual lu = length(u), lv = length(v);
-    if (lu.v <= EZPZ_EPSILON || lv.v <= EZPZ_EPSILON) return false;
+    if (lu.v <= CINCH_EPSILON || lv.v <= CINCH_EPSILON) return false;
     /* Exact for the two common angles, where cos(pi/2) would not quite be 0. */
-    double s = angle == EZPZ_PI / 2 ? 1 : sin(angle), c = angle == EZPZ_PI / 2 ? 0 : cos(angle);
+    double s = angle == CINCH_PI / 2 ? 1 : sin(angle), c = angle == CINCH_PI / 2 ? 0 : cos(angle);
     vec back = {add(scale(v.x, c), scale(v.y, s)), sub(scale(v.y, c), scale(v.x, s))};
     *out = quo(cross(u, back), scale(add(lu, lv), 0.5));
     return true;
@@ -264,7 +264,7 @@ static bool angle_between(vec u, vec v, double angle, dual *out)
 
 /* Returns false if the shape is degenerate. Then whatever cannot be computed is 0:
  * the derivatives, and for some kinds the residual too. */
-static bool evaluate(const ezpz_constraint *c, const double *x, dual out[2])
+static bool evaluate(const cinch_constraint *c, const double *x, dual out[2])
 {
     dual q[8];
     memset(q, 0, sizeof q);
@@ -277,47 +277,47 @@ static bool evaluate(const ezpz_constraint *c, const double *x, dual out[2])
     memset(out, 0, 2 * sizeof *out);
 
     switch (c->kind) {
-    case EZPZ_FIXED:
-    case EZPZ_CIRCLE_RADIUS:
+    case CINCH_FIXED:
+    case CINCH_CIRCLE_RADIUS:
         out[0] = plus(q[0], -c->value);
         return true;
 
-    case EZPZ_SCALAR_EQUAL:
-    case EZPZ_VERTICAL:
-    case EZPZ_HORIZONTAL:
-    case EZPZ_VERTICAL_DISTANCE:
-    case EZPZ_HORIZONTAL_DISTANCE:
+    case CINCH_SCALAR_EQUAL:
+    case CINCH_VERTICAL:
+    case CINCH_HORIZONTAL:
+    case CINCH_VERTICAL_DISTANCE:
+    case CINCH_HORIZONTAL_DISTANCE:
         out[0] = plus(sub(q[0], q[1]), -c->value);
         return true;
 
-    case EZPZ_POINTS_COINCIDENT:
+    case CINCH_POINTS_COINCIDENT:
         out[0] = sub(q[0], q[2]);
         out[1] = sub(q[1], q[3]);
         return true;
 
-    case EZPZ_MIDPOINT:
+    case CINCH_MIDPOINT:
         out[0] = sub(q[4], scale(add(q[0], q[2]), 0.5));
         out[1] = sub(q[5], scale(add(q[1], q[3]), 0.5));
         return true;
 
-    case EZPZ_DISTANCE:
-    case EZPZ_DISTANCE_VAR: {
+    case CINCH_DISTANCE:
+    case CINCH_DISTANCE_VAR: {
         dual d = length(vsub(pt[0], pt[1]));
-        double target = c->kind == EZPZ_DISTANCE ? c->value : q[4].v;
-        if (d.v < EZPZ_EPSILON) {
+        double target = c->kind == CINCH_DISTANCE ? c->value : q[4].v;
+        if (d.v < CINCH_EPSILON) {
             out[0].v = d.v - target;
             return false;
         }
-        out[0] = c->kind == EZPZ_DISTANCE ? plus(d, -target) : sub(d, q[4]);
+        out[0] = c->kind == CINCH_DISTANCE ? plus(d, -target) : sub(d, q[4]);
         return true;
     }
 
-    case EZPZ_LINES_EQUAL_LENGTH:
-    case EZPZ_ARC: {
-        bool arc = c->kind == EZPZ_ARC;
+    case CINCH_LINES_EQUAL_LENGTH:
+    case CINCH_ARC: {
+        bool arc = c->kind == CINCH_ARC;
         dual a = length(arc ? vsub(pt[1], pt[0]) : vsub(pt[1], pt[0]));
         dual b = length(arc ? vsub(pt[2], pt[0]) : vsub(pt[3], pt[2]));
-        if (a.v < EZPZ_EPSILON || b.v < EZPZ_EPSILON) {
+        if (a.v < CINCH_EPSILON || b.v < CINCH_EPSILON) {
             out[0].v = a.v - b.v;
             return false;
         }
@@ -325,11 +325,11 @@ static bool evaluate(const ezpz_constraint *c, const double *x, dual out[2])
         return true;
     }
 
-    case EZPZ_ARC_RADIUS: {
+    case CINCH_ARC_RADIUS: {
         bool good = true;
         for (int i = 0; i < 2; i++) {
             dual d = length(vsub(pt[1 + i], pt[0]));
-            if (d.v < EZPZ_EPSILON) {
+            if (d.v < CINCH_EPSILON) {
                 out[i].v = d.v - c->value;
                 good = false;
             } else {
@@ -339,27 +339,27 @@ static bool evaluate(const ezpz_constraint *c, const double *x, dual out[2])
         return good;
     }
 
-    case EZPZ_LINE_TANGENT_TO_CIRCLE:
-    case EZPZ_LINE_TANGENT_TO_ARC: {
+    case CINCH_LINE_TANGENT_TO_CIRCLE:
+    case CINCH_LINE_TANGENT_TO_ARC: {
         vec u = vsub(pt[1], pt[0]);
         dual len = length(u), r;
-        if (len.v <= EZPZ_EPSILON) return false;
-        if (c->kind == EZPZ_LINE_TANGENT_TO_CIRCLE) {
+        if (len.v <= CINCH_EPSILON) return false;
+        if (c->kind == CINCH_LINE_TANGENT_TO_CIRCLE) {
             r = absolute(q[6]);
         } else {
             r = length(vsub(pt[3], pt[2]));
-            if (r.v <= EZPZ_EPSILON) return false;
+            if (r.v <= CINCH_EPSILON) return false;
         }
         dual d = quo(cross(u, vsub(pt[2], pt[0])), len);
-        out[0] = sub(c->side == EZPZ_RIGHT ? scale(d, -1) : d, r);
+        out[0] = sub(c->side == CINCH_RIGHT ? scale(d, -1) : d, r);
         return true;
     }
 
-    case EZPZ_CIRCLE_TANGENT_TO_CIRCLE: {
+    case CINCH_CIRCLE_TANGENT_TO_CIRCLE: {
         dual d = length(vsub((vec){q[0], q[1]}, (vec){q[3], q[4]}));
         dual ra = absolute(q[2]), rb = absolute(q[5]);
-        dual want = c->side == EZPZ_INTERIOR ? absolute(sub(ra, rb)) : add(ra, rb);
-        if (d.v <= EZPZ_EPSILON) {
+        dual want = c->side == CINCH_INTERIOR ? absolute(sub(ra, rb)) : add(ra, rb);
+        if (d.v <= CINCH_EPSILON) {
             out[0].v = want.v - d.v;
             return false;
         }
@@ -367,61 +367,61 @@ static bool evaluate(const ezpz_constraint *c, const double *x, dual out[2])
         return true;
     }
 
-    case EZPZ_LINES_AT_ANGLE:
+    case CINCH_LINES_AT_ANGLE:
         return angle_between(vsub(pt[1], pt[0]), vsub(pt[3], pt[2]), c->value, &out[0]);
 
-    case EZPZ_ARC_ANGLE:
+    case CINCH_ARC_ANGLE:
         return angle_between(vsub(pt[1], pt[0]), vsub(pt[2], pt[0]), c->value, &out[0]);
 
-    case EZPZ_POINTS_AT_ANGLE: {
+    case CINCH_POINTS_AT_ANGLE: {
         vec u = vsub(pt[1], pt[0]), v = vsub(pt[2], pt[0]);
         dual lu = length(u), lv = length(v);
-        if (lu.v <= EZPZ_EPSILON || lv.v <= EZPZ_EPSILON) return false;
+        if (lu.v <= CINCH_EPSILON || lv.v <= CINCH_EPSILON) return false;
         dual y = cross(u, v), z = dot(u, v);
         double n = y.v * y.v + z.v * z.v;
         double turn = atan2(y.v, z.v) - c->value;
-        turn = positive_mod(turn + EZPZ_PI, 2 * EZPZ_PI) - EZPZ_PI;
+        turn = positive_mod(turn + CINCH_PI, 2 * CINCH_PI) - CINCH_PI;
         dual off = chain(turn, z.v / n, y, -y.v / n, z);
         out[0] = mul(off, scale(add(lu, lv), 0.5));
         return true;
     }
 
-    case EZPZ_POINT_LINE_DISTANCE: {
+    case CINCH_POINT_LINE_DISTANCE: {
         vec u = vsub(pt[2], pt[1]);
         dual len = length(u);
-        if (len.v < EZPZ_EPSILON) return false;
+        if (len.v < CINCH_EPSILON) return false;
         out[0] = plus(quo(cross(u, vsub(pt[0], pt[1])), len), -c->value);
         return true;
     }
 
-    case EZPZ_VERTICAL_POINT_LINE_DISTANCE:
-    case EZPZ_HORIZONTAL_POINT_LINE_DISTANCE: {
+    case CINCH_VERTICAL_POINT_LINE_DISTANCE:
+    case CINCH_HORIZONTAL_POINT_LINE_DISTANCE: {
         vec u = vsub(pt[2], pt[1]), a = vsub(pt[0], pt[1]);
-        bool up = c->kind == EZPZ_VERTICAL_POINT_LINE_DISTANCE;
+        bool up = c->kind == CINCH_VERTICAL_POINT_LINE_DISTANCE;
         dual run = up ? u.x : u.y, rise = up ? u.y : u.x;
-        if (fabs(run.v) <= EZPZ_EPSILON) return false;
+        if (fabs(run.v) <= CINCH_EPSILON) return false;
         dual along = up ? a.x : a.y, across = up ? a.y : a.x;
         out[0] = plus(sub(across, mul(quo(rise, run), along)), -c->value);
         return true;
     }
 
-    case EZPZ_SYMMETRIC: {
+    case CINCH_SYMMETRIC: {
         /* Mirror a in the line through pt[0] and pt[1]; that should be b. */
         vec u = vsub(pt[1], pt[0]), a = vsub(pt[2], pt[0]), b = vsub(pt[3], pt[0]);
-        if (length(u).v <= EZPZ_EPSILON) return false;
+        if (length(u).v <= CINCH_EPSILON) return false;
         vec along = vmul(u, quo(dot(a, u), dot(u, u)));
         out[0] = sub(sub(scale(along.x, 2), a.x), b.x);
         out[1] = sub(sub(scale(along.y, 2), a.y), b.y);
         return true;
     }
 
-    case EZPZ_POINT_ARC_COINCIDENT: {
+    case CINCH_POINT_ARC_COINCIDENT: {
         vec s = vsub(pt[1], pt[0]), e = vsub(pt[2], pt[0]), p = vsub(pt[3], pt[0]);
         dual r = length(s), re = length(e), rp = length(p);
-        if (r.v < EZPZ_EPSILON || re.v < EZPZ_EPSILON || rp.v < EZPZ_EPSILON) return false;
+        if (r.v < CINCH_EPSILON || re.v < CINCH_EPSILON || rp.v < CINCH_EPSILON) return false;
         e = vmul(e, quo(r, re)); /* the end, as if it were on the start's circle */
-        double to_p = positive_mod(atan2(cross(s, p).v, dot(s, p).v), 2 * EZPZ_PI);
-        double to_e = positive_mod(atan2(cross(s, e).v, dot(s, e).v), 2 * EZPZ_PI);
+        double to_p = positive_mod(atan2(cross(s, p).v, dot(s, p).v), 2 * CINCH_PI);
+        double to_e = positive_mod(atan2(cross(s, e).v, dot(s, e).v), 2 * CINCH_PI);
         vec off;
         if (to_p < to_e) {
             off = vmul(p, plus(quo(r, rp), -1));
@@ -434,11 +434,11 @@ static bool evaluate(const ezpz_constraint *c, const double *x, dual out[2])
         return true;
     }
 
-    case EZPZ_ARC_LENGTH: {
+    case CINCH_ARC_LENGTH: {
         /* The end should be the start turned by length / radius. */
         vec s = vsub(pt[1], pt[0]), e = vsub(pt[2], pt[0]);
         dual r = length(s);
-        if (r.v <= EZPZ_EPSILON) return false;
+        if (r.v <= CINCH_EPSILON) return false;
         double turn = c->value / r.v, by_r = -turn / r.v;
         dual co = chain(cos(turn), -sin(turn) * by_r, r, 0, r);
         dual si = chain(sin(turn), cos(turn) * by_r, r, 0, r);
@@ -447,14 +447,14 @@ static bool evaluate(const ezpz_constraint *c, const double *x, dual out[2])
         return true;
     }
 
-    case EZPZ_KIND_COUNT:
+    case CINCH_KIND_COUNT:
         break;
     }
     return true;
 }
 
-bool ezpz_residual(const ezpz_constraint *c, const double *values, double out[2],
-                   double derivatives[2][8])
+bool cinch_residual(const cinch_constraint *c, const double *values, double out[2],
+                    double derivatives[2][8])
 {
     dual r[2];
     bool good = evaluate(c, values, r);
@@ -466,18 +466,18 @@ bool ezpz_residual(const ezpz_constraint *c, const double *values, double out[2]
 }
 
 /* Settle which side a tangency is on, from the starting values. */
-static void choose_side(ezpz_constraint *c, const double *x)
+static void choose_side(cinch_constraint *c, const double *x)
 {
-    if (c->side != EZPZ_SIDE_AUTO) return;
-    const ezpz_id *v = c->vars;
-    if (c->kind == EZPZ_LINE_TANGENT_TO_CIRCLE || c->kind == EZPZ_LINE_TANGENT_TO_ARC) {
+    if (c->side != CINCH_SIDE_AUTO) return;
+    const cinch_id *v = c->vars;
+    if (c->kind == CINCH_LINE_TANGENT_TO_CIRCLE || c->kind == CINCH_LINE_TANGENT_TO_ARC) {
         double turn = (x[v[2]] - x[v[0]]) * (x[v[5]] - x[v[1]]) -
                       (x[v[3]] - x[v[1]]) * (x[v[4]] - x[v[0]]);
-        c->side = turn >= 0 ? EZPZ_LEFT : EZPZ_RIGHT;
-    } else if (c->kind == EZPZ_CIRCLE_TANGENT_TO_CIRCLE) {
+        c->side = turn >= 0 ? CINCH_LEFT : CINCH_RIGHT;
+    } else if (c->kind == CINCH_CIRCLE_TANGENT_TO_CIRCLE) {
         double d = hypot(x[v[0]] - x[v[3]], x[v[1]] - x[v[4]]);
         double ra = fabs(x[v[2]]), rb = fabs(x[v[5]]);
-        c->side = fabs(fabs(ra - rb) - d) < fabs(ra + rb - d) ? EZPZ_INTERIOR : EZPZ_EXTERIOR;
+        c->side = fabs(fabs(ra - rb) - d) < fabs(ra + rb - d) ? CINCH_INTERIOR : CINCH_EXTERIOR;
     }
 }
 
@@ -525,7 +525,7 @@ static void release(arena *a)
 typedef struct {
     arena *mem;
     uint32_t n, m, count;
-    const ezpz_constraint *c; /* by priority, then in the caller's order */
+    const cinch_constraint *c; /* by priority, then in the caller's order */
     const uint32_t *id;       /* their indexes in the caller's array */
 
     uint32_t *first_row;                /* count + 1: the rows of a constraint */
@@ -769,7 +769,7 @@ static size_t place(const attempt *t, uint32_t row, uint32_t col)
 /* Columns of a row's variables; returns the bits in use. */
 static unsigned columns(const attempt *t, uint32_t row, uint32_t col[8])
 {
-    const ezpz_constraint *c = &t->c[t->owner[row]];
+    const cinch_constraint *c = &t->c[t->owner[row]];
     for (unsigned k = 0; k < 8; k++)
         col[k] = t->mask[row] >> k & 1 ? t->at[c->vars[k]] : NONE;
     return t->mask[row];
@@ -922,7 +922,7 @@ static void solve_step(attempt *t)
 
 /* Levenberg-Marquardt: Gauss-Newton steps, damped more after a step that did not
  * help and less after one that did. */
-static bool iterate(attempt *t, double *x, double *x_try, const ezpz_config *config,
+static bool iterate(attempt *t, double *x, double *x_try, const cinch_config *config,
                     uint32_t *iterations)
 {
     double lambda = config->initial_lambda;
@@ -1166,21 +1166,21 @@ static int compare_ids(const void *a, const void *b)
 static bool off(const attempt *t, uint32_t constraint)
 {
     for (uint32_t row = t->first_row[constraint]; row < t->first_row[constraint + 1]; row++)
-        if (!(fabs(t->r[row]) < EZPZ_EPSILON)) return true;
+        if (!(fabs(t->r[row]) < CINCH_EPSILON)) return true;
     return false;
 }
 
-static void add_problem(attempt *t, ezpz_result *out, ezpz_problem *list, ezpz_problem_kind kind,
+static void add_problem(attempt *t, cinch_result *out, cinch_problem *list, cinch_problem_kind kind,
                         uint32_t constraint, const uint32_t *members, uint32_t count)
 {
     uint32_t *ids = TAKE(t->mem, (size_t)count + 1, uint32_t);
     if (!ids) return;
     for (uint32_t i = 0; i < count; i++) ids[i] = t->id[members[i]];
     qsort(ids, count, sizeof *ids, compare_ids);
-    list[out->problem_count++] = (ezpz_problem){kind, t->id[constraint], ids, count};
+    list[out->problem_count++] = (cinch_problem){kind, t->id[constraint], ids, count};
 }
 
-static void analyze(attempt *t, ezpz_result *out)
+static void analyze(attempt *t, cinch_result *out)
 {
     arena scratch = {0};
     uint32_t n = t->n, m = t->m;
@@ -1191,9 +1191,9 @@ static void analyze(attempt *t, ezpz_result *out)
     double *r = TAKE(&scratch, m, double);
     uint32_t *part = TAKE(&scratch, n, uint32_t), *row_part = TAKE(&scratch, m, uint32_t);
     uint32_t *members = TAKE(&scratch, t->count, uint32_t), *mark = TAKE(&scratch, t->count, uint32_t);
-    ezpz_id *is_free = TAKE(t->mem, n, ezpz_id);
+    cinch_id *is_free = TAKE(t->mem, n, cinch_id);
     /* At most one per constraint, and one more for each separate part. */
-    ezpz_problem *list = TAKE(t->mem, (size_t)t->count * 2, ezpz_problem);
+    cinch_problem *list = TAKE(t->mem, (size_t)t->count * 2, cinch_problem);
     if (scratch.failed || t->mem->failed) goto done;
 
     /* A steep equation must not set the scale for all others. Short ones stay as
@@ -1269,17 +1269,17 @@ static void analyze(attempt *t, ezpz_result *out)
                 members[count++] = c;
                 unmet = unmet || off(t, c);
             }
-            if (!(fabs(gap) < EZPZ_EPSILON / 100)) contradicts = true;
+            if (!(fabs(gap) < CINCH_EPSILON / 100)) contradicts = true;
         }
         if (t->degenerate[i]) continue; /* it says nothing at this shape */
         /* An equation can also repeat the constraint's own other one, as it does
          * for a point on an arc. That is how the constraint is built. */
         if (count == 0 && !(empty && !unmet)) continue;
-        ezpz_problem_kind kind = contradicts && unmet ? EZPZ_CONFLICTING
-                                 : needed             ? EZPZ_PARTLY_REDUNDANT
-                                                      : EZPZ_REDUNDANT;
+        cinch_problem_kind kind = contradicts && unmet ? CINCH_CONFLICTING
+                                 : needed             ? CINCH_PARTLY_REDUNDANT
+                                                      : CINCH_REDUNDANT;
         add_problem(t, out, list, kind, i, members, count);
-        if (kind == EZPZ_CONFLICTING) settled[row_part[t->first_row[i]]] = true;
+        if (kind == CINCH_CONFLICTING) settled[row_part[t->first_row[i]]] = true;
         if (t->mem->failed) goto done;
     }
 
@@ -1292,7 +1292,7 @@ static void analyze(attempt *t, ezpz_result *out)
         settled[g] = true;
         for (uint32_t c = 0; c < i; c++)
             if (row_part[t->first_row[c]] == g && off(t, c)) members[count++] = c;
-        add_problem(t, out, list, EZPZ_CONFLICTING, i, members, count);
+        add_problem(t, out, list, CINCH_CONFLICTING, i, members, count);
         if (t->mem->failed) goto done;
     }
 done:
@@ -1302,62 +1302,62 @@ done:
 
 /* ==== Putting it together ================================================= */
 
-ezpz_config ezpz_default_config(void)
+cinch_config cinch_default_config(void)
 {
-    return (ezpz_config){.max_iterations = 35, .residual_tolerance = 1e-8,
-                         .step_tolerance = 1e-12, .initial_lambda = 1e-9, .analyze = true};
+    return (cinch_config){.max_iterations = 35, .residual_tolerance = 1e-8,
+                          .step_tolerance = 1e-12, .initial_lambda = 1e-9, .analyze = true};
 }
 
-const char *ezpz_status_name(ezpz_status s)
+const char *cinch_status_name(cinch_status s)
 {
     switch (s) {
-    case EZPZ_OK: return "ok";
-    case EZPZ_OUT_OF_MEMORY: return "out of memory";
-    case EZPZ_BAD_VARIABLE: return "a constraint refers to a variable that does not exist";
-    case EZPZ_BAD_NUMBER: return "a number is not finite or not in range";
-    case EZPZ_BAD_KIND: return "a constraint has an unknown kind or an unsuitable side";
+    case CINCH_OK: return "ok";
+    case CINCH_OUT_OF_MEMORY: return "out of memory";
+    case CINCH_BAD_VARIABLE: return "a constraint refers to a variable that does not exist";
+    case CINCH_BAD_NUMBER: return "a number is not finite or not in range";
+    case CINCH_BAD_KIND: return "a constraint has an unknown kind or an unsuitable side";
     }
     return "unknown";
 }
 
-static ezpz_status check(const ezpz_constraint *c, size_t value_count)
+static cinch_status check(const cinch_constraint *c, size_t value_count)
 {
-    if (!known(c->kind)) return EZPZ_BAD_KIND;
-    bool line = c->kind == EZPZ_LINE_TANGENT_TO_CIRCLE || c->kind == EZPZ_LINE_TANGENT_TO_ARC;
-    bool circle = c->kind == EZPZ_CIRCLE_TANGENT_TO_CIRCLE;
-    if (c->side != EZPZ_SIDE_AUTO &&
-        !(line && (c->side == EZPZ_LEFT || c->side == EZPZ_RIGHT)) &&
-        !(circle && (c->side == EZPZ_EXTERIOR || c->side == EZPZ_INTERIOR)))
-        return EZPZ_BAD_KIND;
+    if (!known(c->kind)) return CINCH_BAD_KIND;
+    bool line = c->kind == CINCH_LINE_TANGENT_TO_CIRCLE || c->kind == CINCH_LINE_TANGENT_TO_ARC;
+    bool circle = c->kind == CINCH_CIRCLE_TANGENT_TO_CIRCLE;
+    if (c->side != CINCH_SIDE_AUTO &&
+        !(line && (c->side == CINCH_LEFT || c->side == CINCH_RIGHT)) &&
+        !(circle && (c->side == CINCH_EXTERIOR || c->side == CINCH_INTERIOR)))
+        return CINCH_BAD_KIND;
     for (unsigned k = 0; k < KINDS[c->kind].vars; k++)
-        if (c->vars[k] >= value_count) return EZPZ_BAD_VARIABLE;
-    if (!isfinite(c->value) || !isfinite(c->weight) || c->weight <= 0) return EZPZ_BAD_NUMBER;
-    return EZPZ_OK;
+        if (c->vars[k] >= value_count) return CINCH_BAD_VARIABLE;
+    if (!isfinite(c->value) || !isfinite(c->weight) || c->weight <= 0) return CINCH_BAD_NUMBER;
+    return CINCH_OK;
 }
 
-static void add_warnings(attempt *t, ezpz_result *out)
+static void add_warnings(attempt *t, cinch_result *out)
 {
-    ezpz_warning *list = TAKE(t->mem, (size_t)t->count * 2, ezpz_warning);
+    cinch_warning *list = TAKE(t->mem, (size_t)t->count * 2, cinch_warning);
     if (!list) return;
     for (uint32_t i = 0; i < t->count; i++) {
-        const ezpz_constraint *c = &t->c[i];
-        double d = c->value * (180 / EZPZ_PI);
-        /* Exactly 0 and pi/2 are what ezpz_parallel and ezpz_perpendicular use. */
-        if (c->kind == EZPZ_LINES_AT_ANGLE && c->value != 0 && c->value != EZPZ_PI / 2) {
+        const cinch_constraint *c = &t->c[i];
+        double d = c->value * (180 / CINCH_PI);
+        /* Exactly 0 and pi/2 are what cinch_parallel and cinch_perpendicular use. */
+        if (c->kind == CINCH_LINES_AT_ANGLE && c->value != 0 && c->value != CINCH_PI / 2) {
             if (fabs(d) < 1e-4 || fabs(d - 180) < 1e-4 || fabs(d - 360) < 1e-4)
-                list[out->warning_count++] = (ezpz_warning){EZPZ_WARN_USE_PARALLEL, t->id[i]};
+                list[out->warning_count++] = (cinch_warning){CINCH_WARN_USE_PARALLEL, t->id[i]};
             if (fabs(fabs(d) - 90) < 1e-4)
-                list[out->warning_count++] = (ezpz_warning){EZPZ_WARN_USE_PERPENDICULAR, t->id[i]};
+                list[out->warning_count++] = (cinch_warning){CINCH_WARN_USE_PERPENDICULAR, t->id[i]};
         }
         if (t->was_degenerate[i])
-            list[out->warning_count++] = (ezpz_warning){EZPZ_WARN_DEGENERATE, t->id[i]};
+            list[out->warning_count++] = (cinch_warning){CINCH_WARN_DEGENERATE, t->id[i]};
     }
     out->warnings = list;
 }
 
 /* Solve with the first `count` constraints. On success x holds the solution. */
-static void run(const ezpz_constraint *c, const uint32_t *id, uint32_t count, double *x,
-                double *x_try, uint32_t n, const ezpz_config *config, arena *mem, ezpz_result *out)
+static void run(const cinch_constraint *c, const uint32_t *id, uint32_t count, double *x,
+                double *x_try, uint32_t n, const cinch_config *config, arena *mem, cinch_result *out)
 {
     attempt t = {.mem = mem, .n = n, .count = count, .c = c, .id = id};
     if (!prepare(&t)) return;
@@ -1375,53 +1375,53 @@ static void run(const ezpz_constraint *c, const uint32_t *id, uint32_t count, do
     if (config->analyze) analyze(&t, out);
 }
 
-ezpz_status ezpz_solve(const ezpz_constraint *constraints, size_t constraint_count,
-                       double *values, size_t value_count,
-                       const ezpz_config *config, ezpz_result *result)
+cinch_status cinch_solve(const cinch_constraint *constraints, size_t constraint_count,
+                         double *values, size_t value_count,
+                         const cinch_config *config, cinch_result *result)
 {
-    *result = (ezpz_result){0};
-    ezpz_config defaults = ezpz_default_config();
+    *result = (cinch_result){0};
+    cinch_config defaults = cinch_default_config();
     if (!config) config = &defaults;
     if (!isfinite(config->residual_tolerance) || config->residual_tolerance < 0 ||
         !isfinite(config->step_tolerance) || config->step_tolerance < 0 ||
         !isfinite(config->initial_lambda) || config->initial_lambda <= 0)
-        return EZPZ_BAD_NUMBER;
+        return CINCH_BAD_NUMBER;
     /* Indexes are 32 bits, with room for two equations per constraint. */
-    if (constraint_count >= NONE / 2 || value_count >= NONE) return EZPZ_OUT_OF_MEMORY;
+    if (constraint_count >= NONE / 2 || value_count >= NONE) return CINCH_OUT_OF_MEMORY;
     for (size_t i = 0; i < value_count; i++)
-        if (!isfinite(values[i])) return EZPZ_BAD_NUMBER;
+        if (!isfinite(values[i])) return CINCH_BAD_NUMBER;
     for (size_t i = 0; i < constraint_count; i++) {
-        ezpz_status s = check(&constraints[i], value_count);
-        if (s != EZPZ_OK) return s;
+        cinch_status s = check(&constraints[i], value_count);
+        if (s != CINCH_OK) return s;
     }
 
     /* One arena for what is shared, one for the best attempt, one for the newest.
      * The result keeps the last two; `kept` is their common owner. */
     arena shared = {0}, best_mem = {0};
     uint32_t n = (uint32_t)value_count, count = (uint32_t)constraint_count;
-    ezpz_result best = {.satisfied = true, .converged = true, .all_priorities_used = true};
+    cinch_result best = {.satisfied = true, .converged = true, .all_priorities_used = true};
 
     if (count == 0) {
         if (config->analyze) {
-            ezpz_id *all = TAKE(&best_mem, value_count, ezpz_id);
-            if (!all) return EZPZ_OUT_OF_MEMORY;
+            cinch_id *all = TAKE(&best_mem, value_count, cinch_id);
+            if (!all) return CINCH_OUT_OF_MEMORY;
             for (uint32_t i = 0; i < n; i++) all[i] = i;
             best.free = all;
             best.free_count = best.degrees_of_freedom = n;
         }
         best.memory = best_mem.blocks;
         *result = best;
-        return EZPZ_OK;
+        return CINCH_OK;
     }
 
     /* Sort by priority, keeping the caller's order within one. */
     uint32_t *id = TAKE(&shared, count, uint32_t), *other = TAKE(&shared, count, uint32_t);
-    ezpz_constraint *c = TAKE(&shared, count, ezpz_constraint);
+    cinch_constraint *c = TAKE(&shared, count, cinch_constraint);
     double *x = TAKE(&shared, value_count, double), *x_try = TAKE(&shared, value_count, double);
     double *x_best = TAKE(&shared, value_count, double);
     if (shared.failed) {
         release(&shared);
-        return EZPZ_OUT_OF_MEMORY;
+        return CINCH_OUT_OF_MEMORY;
     }
     for (uint32_t i = 0; i < count; i++) id[i] = i;
     for (uint32_t width = 1; width < count; width = width > count / 2 ? count : width * 2) {
@@ -1445,16 +1445,16 @@ ezpz_status ezpz_solve(const ezpz_constraint *constraints, size_t constraint_cou
     /* The most important constraints first, then with the next level too, and so on
      * until a level cannot be met. Each time from the starting values. */
     bool have = false;
-    ezpz_status status = EZPZ_OK;
+    cinch_status status = CINCH_OK;
     for (uint32_t end = 0; end < count;) {
         while (++end < count && c[end].priority == c[end - 1].priority) {}
         arena mem = {0};
-        ezpz_result out = {0};
+        cinch_result out = {0};
         memcpy(x, values, value_count * sizeof *x);
         run(c, id, end, x, x_try, n, config, &mem, &out);
         if (mem.failed) {
             release(&mem);
-            status = EZPZ_OUT_OF_MEMORY;
+            status = CINCH_OUT_OF_MEMORY;
             break;
         }
         if (!out.satisfied && have) {
@@ -1476,7 +1476,7 @@ ezpz_status ezpz_solve(const ezpz_constraint *constraints, size_t constraint_cou
         have = true;
         if (!out.satisfied) break;
     }
-    if (status == EZPZ_OK) {
+    if (status == CINCH_OK) {
         memcpy(values, x_best, value_count * sizeof *values);
         best.memory = best_mem.blocks;
         *result = best;
@@ -1487,9 +1487,9 @@ ezpz_status ezpz_solve(const ezpz_constraint *constraints, size_t constraint_cou
     return status;
 }
 
-void ezpz_result_free(ezpz_result *result)
+void cinch_result_free(cinch_result *result)
 {
     arena a = {.blocks = result->memory};
     release(&a);
-    *result = (ezpz_result){0};
+    *result = (cinch_result){0};
 }
