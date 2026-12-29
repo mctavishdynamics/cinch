@@ -1,0 +1,8 @@
+[package]
+name = "ezpz-compare"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ezpz = "=0.2.29"
